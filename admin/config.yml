@@ -4,8 +4,8 @@ backend:
   repo: tuanpb65cntt-DoAnCSN/shop-products
   branch: main
 
-media_folder: public/media
-public_folder: /media
+media_folder: media
+public_folder: /shop-products/media
 
 collections:
   - name: products
