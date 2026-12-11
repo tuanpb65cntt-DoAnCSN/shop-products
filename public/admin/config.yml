@@ -1,0 +1,47 @@
+
+backend:
+  name: github
+  repo: tuanpb65cntt-DoAnCSN/shop-products
+  branch: main
+
+media_folder: public/media
+public_folder: /media
+
+collections:
+  - name: products
+    label: Sản phẩm
+    label_singular: Sản phẩm
+    folder: content/products
+    create: true
+    extension: md
+    format: yaml-frontmatter
+    fields:
+      - label: Tên sản phẩm
+        name: title
+        widget: string
+
+      - label: Mã sản phẩm
+        name: sku
+        widget: string
+
+      - label: Giá bán
+        name: price
+        widget: number
+        value_type: int
+
+      - label: Danh mục
+        name: category
+        widget: string
+
+      - label: Hình ảnh
+        name: image
+        widget: image
+
+      - label: Mô tả
+        name: description
+        widget: text
+
+      - label: Trạng thái
+        name: published
+        widget: boolean
+        default: true
