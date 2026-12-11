@@ -3,10 +3,10 @@ const OWNER = 'tuanpb65cntt-DoAnCSN';
 const REPO = 'shop-products';
 const BRANCH = 'main';
 
-// Cache danh sách SKU trong phiên CMS hiện tại.
 let skuCache = null;
+const reservedSkus = new Set();
 
-// Chuyển tên sản phẩm thành tiền tố SKU.
+// Tạo tiền tố từ tên sản phẩm.
 function makePrefix(title) {
   const clean = title
     .normalize('NFD')
@@ -14,7 +14,7 @@ function makePrefix(title) {
     .toUpperCase()
     .trim();
 
-  // iPhone 17 -> IP17
+  // iPhone 17 Pro Max -> IP17
   const iphone = clean.match(/^IPHONE\s*(\d+)/);
   if (iphone) return `IP${iphone[1]}`;
 
@@ -24,7 +24,7 @@ function makePrefix(title) {
   );
   if (samsung) return `SG${samsung[1]}`;
 
-  // Quy tắc dự phòng cho các hãng khác.
+  // Quy tắc dự phòng.
   const words = clean.match(/[A-Z0-9]+/g) || [];
   const modelIndex = words.findIndex(word => /\d/.test(word));
 
@@ -41,7 +41,7 @@ function makePrefix(title) {
   return words.slice(0, 3).map(word => word[0]).join('');
 }
 
-// Đọc SKU đã lưu trong GitHub.
+// Đọc toàn bộ SKU đã lưu trên GitHub.
 async function getExistingSkus() {
   if (skuCache) return skuCache;
 
@@ -54,14 +54,14 @@ async function getExistingSkus() {
 
     if (!response.ok) {
       throw new Error(
-        'Không thể đọc danh sách sản phẩm từ GitHub.'
+        'Không thể kết nối GitHub. Kiểm tra repository.'
       );
     }
 
     const data = await response.json();
 
     if (data.truncated) {
-      throw new Error('Danh sách file GitHub quá lớn.');
+      throw new Error('Danh sách sản phẩm quá lớn.');
     }
 
     const files = data.tree.filter(file =>
@@ -70,7 +70,7 @@ async function getExistingSkus() {
       file.path.endsWith('.md')
     );
 
-    const results = await Promise.all(
+    const contents = await Promise.all(
       files.map(async file => {
         const path = file.path
           .split('/')
@@ -90,12 +90,14 @@ async function getExistingSkus() {
       })
     );
 
-    return results.flatMap(content => {
+    return contents.flatMap(content => {
       const match = content.match(
-        /^sku:\s*["']?([^"'#\r\n]+)["']?\s*$/m
+        /^sku:\s*(?:"([^"]*)"|'([^']*)'|([^#\r\n]+))\s*$/m
       );
 
-      return match ? [match[1].trim()] : [];
+      if (!match) return [];
+
+      return [(match[1] ?? match[2] ?? match[3]).trim()];
     });
   })().catch(error => {
     skuCache = null;
@@ -105,15 +107,13 @@ async function getExistingSkus() {
   return skuCache;
 }
 
-// Tạo số thứ tự tiếp theo.
-async function generateSKU(title) {
+// Tìm số thứ tự tiếp theo.
+function allocateSKU(title, existing) {
   const prefix = makePrefix(title);
 
   if (!prefix) {
-    throw new Error('Không xác định được mã sản phẩm.');
+    throw new Error('Tên sản phẩm không hợp lệ.');
   }
-
-  const existing = await getExistingSkus();
 
   const pattern = new RegExp(
     `^${prefix}-(\\d+)$`
@@ -121,7 +121,7 @@ async function generateSKU(title) {
 
   let maxNumber = 0;
 
-  existing.forEach(sku => {
+  [...existing, ...reservedSkus].forEach(sku => {
     const match = sku.match(pattern);
 
     if (match) {
@@ -132,34 +132,35 @@ async function generateSKU(title) {
     }
   });
 
-  const nextNumber = String(maxNumber + 1).padStart(3, '0');
-  const newSKU = `${prefix}-${nextNumber}`;
+  const number = String(maxNumber + 1).padStart(3, '0');
+  const sku = `${prefix}-${number}`;
 
-  // Giữ số vừa cấp trong phiên hiện tại,
-  // tránh cấp trùng khi thêm nhiều sản phẩm liên tiếp.
-  skuCache = Promise.resolve([...existing, newSKU]);
+  reservedSkus.add(sku);
 
-  return newSKU;
+  return sku;
 }
 
-// Custom Field hiển thị SKU trong biểu mẫu.
-const { useEffect, useRef, useState } = CMS.React;
+// Lấy React từ Sveltia CMS.
+const React = CMS.React;
+const h = React.createElement;
 
-const SKUControl = ({
+const { useEffect, useRef, useState } = React;
+
+// Component hiển thị SKU.
+function SKUControl({
   entry,
   value,
   onChange,
   forID,
   classNameWrapper
-}) => {
+}) {
   const title = entry.getIn(['data', 'title']) || '';
 
-  // Chỉ tự sinh cho sản phẩm mới hoặc bản ghi chưa có SKU.
   const autoGenerate = useRef(!value);
   const requestId = useRef(0);
 
   const [status, setStatus] = useState(
-    value ? 'SKU đã được lưu' : 'Đang chờ tên sản phẩm'
+    value ? 'SKU đã được lưu' : 'Nhập tên để tạo SKU'
   );
 
   useEffect(() => {
@@ -170,29 +171,30 @@ const SKUControl = ({
 
     if (!title.trim()) {
       onChange('');
-      setStatus('Nhập tên sản phẩm để tạo SKU');
+      setStatus('Đang chờ tên sản phẩm');
       return;
     }
 
     onChange('');
     setStatus('Đang tạo mã sản phẩm...');
 
-    // Chờ người dùng ngừng nhập rồi mới gọi GitHub API.
     const timer = setTimeout(async () => {
       try {
-        const sku = await generateSKU(title);
+        const existing = await getExistingSkus();
 
         if (cancelled || currentRequest !== requestId.current) {
           return;
         }
 
+        const sku = allocateSKU(title, existing);
+
         onChange(sku);
-        setStatus('SKU đã được tạo tự động');
+        setStatus('Đã tạo SKU tự động');
       } catch (error) {
         if (cancelled) return;
 
         setStatus('Lỗi: ' + error.message);
-        console.error(error);
+        console.error('SKU Generator:', error);
       }
     }, 700);
 
@@ -202,30 +204,49 @@ const SKUControl = ({
     };
   }, [title]);
 
-  return html`
-    <div style="display: flex; flex-direction: column; gap: 7px;">
-      <input
-        id=${forID}
-        class=${classNameWrapper}
-        type="text"
-        value=${value || ''}
-        readOnly
-        placeholder="SKU sẽ tự động xuất hiện"
-        style="
-          background: #f3f4f6;
-          font-weight: 600;
-          color: #2563eb;
-          cursor: not-allowed;
-        "
-      />
-      <small style="color: #64748b;">
-        ${status}
-      </small>
-    </div>
-  `;
-};
+  return h(
+    'div',
+    {
+      style: {
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '8px'
+      }
+    },
+    h('input', {
+      id: forID,
+      className: classNameWrapper,
+      type: 'text',
+      value: value || '',
+      readOnly: true,
+      placeholder: 'SKU tự động xuất hiện tại đây',
+      style: {
+        background: '#f3f4f6',
+        fontWeight: '600',
+        color: '#2563eb',
+        cursor: 'not-allowed',
+        width: '100%'
+      }
+    }),
+    h(
+      'small',
+      {
+        style: {
+          color: '#64748b',
+          fontSize: '12px'
+        }
+      },
+      status
+    )
+  );
+}
 
-// Đăng ký trường tùy chỉnh với Sveltia CMS.
-CMS.registerFieldType('sku-generator', SKUControl);
+// Đăng ký Custom Field Type.
+CMS.registerFieldType(
+  'sku-generator',
+  SKUControl
+);
 
-console.log('SKU Generator đã được đăng ký thành công.');
+console.log(
+  'SKU Generator đã được đăng ký thành công!'
+);
