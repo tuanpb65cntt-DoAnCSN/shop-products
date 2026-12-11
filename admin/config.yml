@@ -15,6 +15,7 @@ collections:
     create: true
     extension: md
     format: yaml-frontmatter
+
     fields:
       - label: Tên sản phẩm
         name: title
@@ -22,7 +23,8 @@ collections:
 
       - label: Mã sản phẩm
         name: sku
-        widget: string
+        widget: compute
+        value: '{{fields.title | slugify | upper}}-{{uuid_shorter}}'
 
       - label: Giá bán
         name: price
@@ -31,7 +33,14 @@ collections:
 
       - label: Danh mục
         name: category
-        widget: string
+        widget: select
+        options:
+          - Điện thoại
+          - Laptop
+          - Máy tính bảng
+          - Đồng hồ thông minh
+          - Tai nghe
+          - Phụ kiện
 
       - label: Hình ảnh
         name: image
