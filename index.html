@@ -1,13 +1,303 @@
+
 <!DOCTYPE html>
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Shop Products</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Shop Products - Cửa hàng trực tuyến</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: Arial, sans-serif;
+      background: #f5f6fa;
+      color: #222;
+    }
+
+    header {
+      background: #fff;
+      padding: 22px 8%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 2px 8px #00000010;
+    }
+
+    header h1 {
+      color: #e65b20;
+      font-size: 25px;
+    }
+
+    header a {
+      text-decoration: none;
+      color: #333;
+    }
+
+    .banner {
+      background: #202b46;
+      color: white;
+      text-align: center;
+      padding: 65px 20px;
+    }
+
+    .banner h2 {
+      font-size: 36px;
+      margin-bottom: 15px;
+    }
+
+    .banner p {
+      color: #dce3f0;
+      font-size: 17px;
+    }
+
+    main {
+      max-width: 1200px;
+      margin: 40px auto;
+      padding: 0 20px;
+    }
+
+    .section-title {
+      margin-bottom: 25px;
+      font-size: 26px;
+    }
+
+    #products {
+      display: grid;
+      grid-template-columns:
+        repeat(auto-fill, minmax(230px, 1fr));
+      gap: 24px;
+    }
+
+    .product {
+      background: white;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 3px 12px #00000010;
+      transition: transform .2s;
+    }
+
+    .product:hover {
+      transform: translateY(-5px);
+    }
+
+    .product img {
+      width: 100%;
+      height: 230px;
+      object-fit: contain;
+      background: white;
+      padding: 12px;
+    }
+
+    .product-info {
+      padding: 18px;
+    }
+
+    .product-info h3 {
+      margin-bottom: 10px;
+      font-size: 19px;
+    }
+
+    .category {
+      color: #777;
+      font-size: 14px;
+      margin-bottom: 12px;
+    }
+
+    .price {
+      color: #e34d30;
+      font-size: 21px;
+      font-weight: bold;
+      margin-bottom: 12px;
+    }
+
+    .description {
+      color: #666;
+      line-height: 1.5;
+      font-size: 14px;
+    }
+
+    .sku {
+      margin-top: 12px;
+      color: #888;
+      font-size: 12px;
+    }
+
+    #status {
+      text-align: center;
+      color: #777;
+      padding: 30px;
+    }
+
+    footer {
+      text-align: center;
+      background: #202b46;
+      color: white;
+      padding: 25px;
+      margin-top: 60px;
+    }
+  </style>
 </head>
+
 <body>
-  <h1>Website bán hàng</h1>
-  <p>Chào mừng đến với Shop Products!</p>
-  <p>Website đang được xây dựng.</p>
+
+  <header>
+    <h1>SHOP PRODUCTS</h1>
+    <a href="admin/">Quản trị cửa hàng</a>
+  </header>
+
+  <section class="banner">
+    <h2>Chào mừng đến với cửa hàng</h2>
+    <p>Khám phá các sản phẩm mới nhất của chúng tôi</p>
+  </section>
+
+  <main>
+    <h2 class="section-title">Sản phẩm nổi bật</h2>
+
+    <div id="status">Đang tải sản phẩm...</div>
+    <div id="products"></div>
+  </main>
+
+  <footer>
+    © 2026 Shop Products - All rights reserved.
+  </footer>
+
+  <script>
+    const OWNER = "tuanpb65cntt-DoAnCSN";
+    const REPO = "shop-products";
+
+    // Đọc dữ liệu YAML Front Matter đơn giản
+    function parseProduct(markdown) {
+      const match = markdown.match(
+        /^---\s*\r?\n([\s\S]*?)\r?\n---/
+      );
+
+      if (!match) return null;
+
+      const product = {};
+
+      match[1].split(/\r?\n/).forEach(line => {
+        const index = line.indexOf(":");
+        if (index < 0) return;
+
+        const key = line.slice(0, index).trim();
+        let value = line.slice(index + 1).trim();
+
+        if (
+          (value.startsWith("'") && value.endsWith("'")) ||
+          (value.startsWith('"') && value.endsWith('"'))
+        ) {
+          value = value.slice(1, -1);
+        }
+
+        product[key] = value;
+      });
+
+      return product;
+    }
+
+    function formatPrice(price) {
+      return Number(price).toLocaleString("vi-VN") + " ₫";
+    }
+
+    function createProductCard(product) {
+      const card = document.createElement("article");
+      card.className = "product";
+
+      const img = document.createElement("img");
+      img.src = product.image || "";
+      img.alt = product.title || "Sản phẩm";
+      img.onerror = () => {
+        img.style.display = "none";
+      };
+
+      const info = document.createElement("div");
+      info.className = "product-info";
+
+      const title = document.createElement("h3");
+      title.textContent = product.title || "Chưa có tên";
+
+      const category = document.createElement("p");
+      category.className = "category";
+      category.textContent = product.category || "";
+
+      const price = document.createElement("p");
+      price.className = "price";
+      price.textContent = formatPrice(product.price);
+
+      const description = document.createElement("p");
+      description.className = "description";
+      description.textContent = product.description || "";
+
+      const sku = document.createElement("p");
+      sku.className = "sku";
+      sku.textContent = "Mã sản phẩm: " + (product.sku || "");
+
+      info.append(title, category, price, description, sku);
+      card.append(img, info);
+
+      return card;
+    }
+
+    async function loadProducts() {
+      const status = document.getElementById("status");
+      const container = document.getElementById("products");
+
+      try {
+        const api =
+          `https://api.github.com/repos/${OWNER}/${REPO}/contents/content/products?ref=main`;
+
+        const response = await fetch(api);
+
+        if (!response.ok) {
+          throw new Error("Không thể tải danh sách sản phẩm.");
+        }
+
+        const files = await response.json();
+
+        const markdownFiles = files.filter(file =>
+          file.type === "file" && file.name.endsWith(".md")
+        );
+
+        const products = await Promise.all(
+          markdownFiles.map(async file => {
+            const result = await fetch(file.download_url);
+
+            if (!result.ok) return null;
+
+            const markdown = await result.text();
+            return parseProduct(markdown);
+          })
+        );
+
+        const publishedProducts = products.filter(product =>
+          product && product.published === "true"
+        );
+
+        status.style.display = "none";
+
+        if (publishedProducts.length === 0) {
+          status.style.display = "block";
+          status.textContent = "Hiện chưa có sản phẩm nào.";
+          return;
+        }
+
+        publishedProducts.forEach(product => {
+          container.appendChild(createProductCard(product));
+        });
+
+      } catch (error) {
+        status.textContent =
+          "Lỗi tải sản phẩm: " + error.message;
+      }
+    }
+
+    loadProducts();
+  </script>
+
 </body>
 </html>
