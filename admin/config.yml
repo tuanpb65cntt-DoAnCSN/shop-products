@@ -23,8 +23,8 @@ collections:
 
       - label: Mã sản phẩm
         name: sku
-        widget: compute
-        value: '{{fields.title | slugify | upper}}-{{uuid_shorter}}'
+        widget: sku-generator
+        required: true
 
       - label: Giá bán
         name: price

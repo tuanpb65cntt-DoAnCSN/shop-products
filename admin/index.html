@@ -7,6 +7,22 @@
   <title>Shop Products CMS</title>
 </head>
 <body>
+
+  <!-- Ngăn CMS tự khởi tạo trước khi đăng ký SKU -->
+  <script>
+    window.CMS_MANUAL_INIT = true;
+  </script>
+
+  <!-- Tải Sveltia CMS -->
   <script src="https://unpkg.com/@sveltia/cms/dist/sveltia-cms.js"></script>
+
+  <!-- Đăng ký trường SKU tùy chỉnh -->
+  <script src="./sku-widget.js"></script>
+
+  <!-- Khởi tạo CMS -->
+  <script>
+    CMS.init();
+  </script>
+
 </body>
 </html>
